@@ -14,7 +14,7 @@
     state: present
 
 - name: admin SSH public key
-  authorized_key:
+  ansible.posix.authorized_key:
     user: "{{ edge_admin_user }}"
     key: "{{ edge_admin_pubkey }}"
     state: present

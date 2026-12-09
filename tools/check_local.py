@@ -19,7 +19,11 @@ def run(name, command, cwd=ROOT, env=None):
     checks.append({'name': name, 'passed': result.returncode == 0,
                    'exit_code': result.returncode,
                    'output': (result.stdout + result.stderr)[-12000:]})
-    print(('PASS ' if result.returncode == 0 else 'FAIL ') + name)
+    print(('PASS ' if result.returncode == 0 else 'FAIL ') + name, flush=True)
+    if result.returncode != 0 and os.environ.get('GITHUB_ACTIONS') == 'true':
+        print('::group::' + name + ' diagnostics', flush=True)
+        print(checks[-1]['output'], flush=True)
+        print('::endgroup::', flush=True)
 
 run('customer contracts', [sys.executable, 'tools/platformctl.py', 'validate'])
 run('unit and render acceptance', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'])
