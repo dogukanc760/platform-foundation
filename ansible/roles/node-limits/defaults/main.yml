@@ -1,0 +1,4 @@
+---
+kubelet_pod_pids_limit: 512
+kubelet_system_reserved: {cpu: 100m, memory: 256Mi, ephemeral-storage: 1Gi}
+kubelet_kube_reserved: {cpu: 100m, memory: 256Mi, ephemeral-storage: 1Gi}

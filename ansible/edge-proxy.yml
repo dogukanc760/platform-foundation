@@ -1,0 +1,7 @@
+---
+- name: Edge reverse-proxy + hardening
+  hosts: edge
+  become: true
+  gather_facts: true
+  roles:
+    - edge-proxy

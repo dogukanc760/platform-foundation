@@ -1,0 +1,77 @@
+---
+
+- name: apt cache güncelle
+  apt: { update_cache: true, cache_valid_time: 3600 }
+
+- name: temel güvenlik/araç paketleri
+  apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+      - auditd
+      - audispd-plugins
+      - apparmor
+      - apparmor-utils
+      - libpam-pwquality
+      - chrony
+      - nftables
+      - curl
+      - ca-certificates
+    state: present
+
+- name: unattended-upgrades — sadece security + otomatik temizlik
+  copy:
+    dest: /etc/apt/apt.conf.d/52edge-unattended
+    content: |
+      Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}-security";
+        "${distro_id}ESMApps:${distro_codename}-apps-security";
+        "${distro_id}ESM:${distro_codename}-infra-security";
+      };
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "false";
+    mode: "0644"
+  when: edge_unattended_upgrades | bool
+
+- name: unattended-upgrades zamanlama aktif
+  copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+  when: edge_unattended_upgrades | bool
+
+- name: sysctl hardening
+  template: { src: sysctl-hardening.conf.j2, dest: /etc/sysctl.d/99-edge-hardening.conf, mode: "0644" }
+  notify: sysctl reload
+
+- name: apparmor servis aktif
+  systemd: { name: apparmor, enabled: true, state: started }
+  when: edge_apparmor_enforce | bool
+
+- name: auditd temel kuralları
+  copy:
+    dest: /etc/audit/rules.d/edge.rules
+    content: |
+      -w /etc/ssh/sshd_config -p wa -k sshd_config
+      -w /etc/sudoers -p wa -k sudoers
+      -w /etc/sudoers.d/ -p wa -k sudoers
+      -w /etc/nginx/ -p wa -k nginx_config
+      -w /etc/nftables.conf -p wa -k firewall
+      -w /var/log/auth.log -p wa -k authlog
+      -a always,exit -F arch=b64 -S execve -F euid=0 -k root_exec
+    mode: "0640"
+  when: edge_auditd_enabled | bool
+  notify: restart auditd
+
+- name: auditd aktif
+  systemd: { name: auditd, enabled: true, state: started }
+  when: edge_auditd_enabled | bool
+
+- name: chrony aktif (log korelasyonu + TLS)
+  systemd: { name: chrony, enabled: true, state: started }
+
+- name: IPv6 devre dışı (sysctl'de — 99-edge-hardening içinde de var)
+  when: edge_disable_ipv6 | bool
+  debug: { msg: "IPv6 sysctl ile kapatıldı (99-edge-hardening.conf)" }

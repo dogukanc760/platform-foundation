@@ -1,0 +1,45 @@
+edge_base_domain: example.invalid
+edge_admin_user: platform-admin
+edge_admin_pubkey: ''
+edge_admin_password_hash: ''
+edge_ssh_port: 22
+edge_ssh_allowlist: []
+edge_cloudflare_ipv4:
+- 173.245.48.0/20
+- 103.21.244.0/22
+- 103.22.200.0/22
+- 103.31.4.0/22
+- 141.101.64.0/18
+- 108.162.192.0/18
+- 190.93.240.0/20
+- 188.114.96.0/20
+- 197.234.240.0/22
+- 198.41.128.0/17
+- 162.158.0.0/15
+- 104.16.0.0/13
+- 104.24.0.0/14
+- 172.64.0.0/13
+- 131.0.72.0/22
+edge_allow_http_redirect: true
+edge_origin_cert_content: ''
+edge_origin_key_content: ''
+edge_origin_cert_path: /etc/nginx/ssl/platform-origin.crt
+edge_origin_key_path: /etc/nginx/ssl/platform-origin.key
+edge_upstreams:
+- host: service.example.invalid
+  ip: 192.0.2.20
+edge_blocked_paths:
+- /headlamp
+edge_nginx_rate_rps: 20
+edge_nginx_rate_burst: 50
+edge_nginx_conn_limit: 100
+edge_nginx_body_size: 50m
+edge_proxy_read_timeout: 3600
+edge_crowdsec_enabled: true
+edge_fail2ban_enabled: true
+edge_modsecurity_enabled: false
+edge_unattended_upgrades: true
+edge_auditd_enabled: true
+edge_apparmor_enforce: true
+edge_disable_ipv6: true
+edge_slack_webhook: ''

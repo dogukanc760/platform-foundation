@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sample-api
+description: Platform Backend API (NestJS)
+type: application
+version: 1.0.5-preview.1
+appVersion: "0.0.104"

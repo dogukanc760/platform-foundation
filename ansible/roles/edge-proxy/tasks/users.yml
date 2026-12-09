@@ -1,0 +1,51 @@
+---
+
+- name: admin grubu
+  group: { name: "{{ edge_admin_user }}", state: present }
+
+- name: admin kullanıcı (sudo'lu)
+  user:
+    name: "{{ edge_admin_user }}"
+    group: "{{ edge_admin_user }}"
+    groups: [sudo]
+    shell: /bin/bash
+    create_home: true
+    password: "{{ edge_admin_password_hash if edge_admin_password_hash | length > 0 else omit }}"
+    state: present
+
+- name: admin SSH public key
+  authorized_key:
+    user: "{{ edge_admin_user }}"
+    key: "{{ edge_admin_pubkey }}"
+    state: present
+    exclusive: true
+
+- name: sudo — parola İSTE (NOPASSWD yok), sadece admin
+  copy:
+    dest: /etc/sudoers.d/90-edge-admin
+    content: "{{ edge_admin_user }} ALL=(ALL) ALL\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: root parolasını kilitle
+  user: { name: root, password_lock: true }
+
+- name: root SSH authorized_keys temizle (varsa)
+  file: { path: /root/.ssh/authorized_keys, state: absent }
+
+- name: pwquality — güçlü parola zorunluluğu
+  copy:
+    dest: /etc/security/pwquality.conf
+    content: |
+      minlen = 16
+      minclass = 4
+      maxrepeat = 3
+      dcredit = -1
+      ucredit = -1
+      lcredit = -1
+      ocredit = -1
+      enforcing = 1
+    mode: "0644"
+
+- name: parola yaşlandırma (login.defs)
+  lineinfile: { path: /etc/login.defs, regexp: "^PASS_MAX_DAYS", line: "PASS_MAX_DAYS 90" }

@@ -1,0 +1,36 @@
+---
+- name: Validate explicit machine and cluster contract
+  hosts: "*_cp:*_workers"
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Require reviewed bootstrap inputs
+      ansible.builtin.assert:
+        that:
+          - init_node is defined
+          - platform_topology in ['single-node', 'ha']
+          - cni in ['calico', 'cilium']
+          - kubernetes_version | length > 0
+          - kubernetes_package_version | length > 0
+          - platform_artifacts is defined
+          - platform_artifacts.containerd.sha256 | length == 64
+          - platform_artifacts.runc.sha256 | length == 64
+          - platform_artifacts.helm.sha256 | length == 64
+          - ansible_architecture == 'x86_64'
+        fail_msg: Explicit topology, Kubernetes/package versions and checksum-locked artifacts are required.
+    - name: Validate HA control-plane count
+      ansible.builtin.assert:
+        that:
+          - cp_hosts | length >= 3
+          - platform_failure_domains | int >= 3
+      vars:
+        cp_hosts: "{{ groups | dict2items | selectattr('key', 'match', '.*_cp$') | map(attribute='value') | flatten | unique }}"
+      when: platform_topology == 'ha'
+    - name: Validate single-node control-plane count
+      ansible.builtin.assert:
+        that:
+          - cp_hosts | length == 1
+          - not (use_kube_vip | default(false) | bool)
+      vars:
+        cp_hosts: "{{ groups | dict2items | selectattr('key', 'match', '.*_cp$') | map(attribute='value') | flatten | unique }}"
+      when: platform_topology == 'single-node'

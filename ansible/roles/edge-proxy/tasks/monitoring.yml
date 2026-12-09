@@ -1,0 +1,17 @@
+---
+
+- name: logrotate — nginx (varsayılan paketle gelir, teyit)
+  stat: { path: /etc/logrotate.d/nginx }
+  register: _lr
+
+- name: "izleme notu"
+  debug:
+    msg:
+      - "nginx access/error log: /var/log/nginx. fail2ban log: /var/log/fail2ban.log"
+      - "CrowdSec kararları: cscli decisions list. Alertleri Slack'e bağlamak Faz 6 (opsiyonel)."
+      - "Health probe (edge 443 + upstream'ler) mevcut monitoring/blackbox'a eklenebilir."
+
+- name: "Slack webhook verildiyse — fail2ban action notu"
+  debug:
+    msg: "edge_slack_webhook set — fail2ban/crowdsec Slack bildirimi ileride action olarak eklenebilir."
+  when: edge_slack_webhook | length > 0

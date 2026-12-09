@@ -1,0 +1,133 @@
+---
+
+- name: control-plane taint'ini kaldır (tüm node'lar)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf taint nodes --all
+    node-role.kubernetes.io/control-plane-
+  register: _untaint
+  changed_when: "'untainted' in _untaint.stdout"
+  failed_when: _untaint.rc != 0 and 'not found' not in _untaint.stderr
+
+- name: MetalLB primary interface tespit (L2 anons için)
+  shell: ip route show default | awk '/default/ {print $5}' | head -1
+  register: _primary_if
+  changed_when: false
+
+- name: MetalLB anons interface'i belirle
+  set_fact:
+    _metallb_if: "{{ metallb_interface if (metallb_interface | length > 0) else _primary_if.stdout }}"
+
+- name: Require explicitly reserved MetalLB address pool
+  ansible.builtin.assert:
+    that:
+      - metallb_ip_start | length > 0
+      - metallb_ip_end | length > 0
+      - metallb_pool_reservation_reference is defined
+    fail_msg: Reserve the pool in IPAM/DHCP before bootstrap; automatic subnet allocation is forbidden.
+
+- name: "BİLGİ: MetalLB havuzu"
+  debug:
+    msg: "MetalLB IP havuzu: {{ metallb_ip_start }}-{{ metallb_ip_end }} (interface: {{ _metallb_if }}). ⚠️ cp_vip ({{ cp_vip | default('?') }}) bu aralıkta OLMAMALI."
+
+- name: MetalLB manifesti uygula
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f
+    https://raw.githubusercontent.com/metallb/metallb/v{{ metallb_version }}/config/manifests/metallb-native.yaml
+  register: _mlb_apply
+  changed_when: "'created' in _mlb_apply.stdout or 'configured' in _mlb_apply.stdout"
+
+- name: MetalLB controller Ready bekle
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n metallb-system
+    rollout status deploy/controller --timeout=120s
+  changed_when: false
+
+- name: MetalLB webhook Ready bekle (IPAddressPool'dan ÖNCE şart)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n metallb-system
+    wait --for=condition=ready pod -l component=controller --timeout=120s
+  changed_when: false
+
+- name: IPAddressPool + L2Advertisement render et
+  template:
+    src: metallb-pool.yaml.j2
+    dest: /root/metallb-pool.yaml
+    mode: "0644"
+
+- name: IPAddressPool + L2Advertisement uygula (webhook hazır olana kadar retry)
+  command: kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f /root/metallb-pool.yaml
+  register: _mlb_pool
+  changed_when: "'created' in _mlb_pool.stdout or 'configured' in _mlb_pool.stdout"
+  retries: 10
+  delay: 6
+  until: _mlb_pool.rc == 0
+
+- name: metrics-server uygula
+  command: kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f {{ metrics_server_url }}
+  register: _ms_apply
+  changed_when: "'created' in _ms_apply.stdout or 'configured' in _ms_apply.stdout"
+
+- name: metrics-server kubelet-insecure-tls (bare-metal) — zaten varsa ekleme
+  shell: |
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system get deploy metrics-server -o yaml \
+      | grep -q 'kubelet-insecure-tls' && exit 0
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system patch deploy metrics-server --type=json \
+      -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+  args:
+    executable: /bin/bash
+  register: _ms_patch
+  changed_when: "'patched' in _ms_patch.stdout"
+  failed_when: false
+
+- name: local-path provisioner uygula
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f
+    https://raw.githubusercontent.com/rancher/local-path-provisioner/{{ local_path_version }}/deploy/local-path-storage.yaml
+  register: _lp_apply
+  changed_when: "'created' in _lp_apply.stdout or 'configured' in _lp_apply.stdout"
+
+- name: local-path'i default StorageClass yap
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf patch storageclass local-path
+    -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+  register: _lp_default
+  changed_when: "'patched' in _lp_default.stdout"
+  failed_when: false
+
+- name: kubectl bash completion
+  shell: kubectl completion bash > /etc/bash_completion.d/kubectl
+  args: { creates: /etc/bash_completion.d/kubectl }
+
+- name: k alias + completion (root .bashrc)
+  blockinfile:
+    path: /root/.bashrc
+    marker: "# {mark} PLATFORM KUBECTL ALIAS"
+    block: |
+      alias k=kubectl
+      complete -o default -F __start_kubectl k
+
+- name: k8s-prepull script (CNI'ye göre imaj listesi)
+  template:
+    src: k8s-prepull.sh.j2
+    dest: /usr/local/bin/k8s-prepull.sh
+    mode: "0755"
+
+- name: k8s-prepull systemd unit
+  copy:
+    src: k8s-prepull.service
+    dest: /etc/systemd/system/k8s-prepull.service
+    mode: "0644"
+
+- name: k8s-prepull enable + ilk çalıştırma
+  systemd:
+    name: k8s-prepull.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  failed_when: false
+
+- name: "BİLGİ: post-install tamam"
+  debug:
+    msg:
+      - "MetalLB ({{ metallb_ip_start }}-{{ metallb_ip_end }}) + metrics-server + local-path(default) + pre-pull kuruldu."
+      - "Sonraki: terraform apply → ardından verify.yml (DNS/cert/port + Sophos rehberi)."

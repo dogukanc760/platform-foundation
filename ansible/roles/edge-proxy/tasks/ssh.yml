@@ -1,0 +1,59 @@
+---
+
+- name: sshd hardening drop-in
+  template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/99-edge-hardening.conf
+    mode: "0644"
+    validate: "sshd -t -f %s"
+  notify: restart sshd
+
+- name: ssh.socket var mı?
+  stat: { path: /lib/systemd/system/ssh.socket }
+  register: edge_ssh_socket_unit
+
+- name: ssh.socket.d override dizini
+  file:
+    path: /etc/systemd/system/ssh.socket.d
+    state: directory
+    mode: "0755"
+  when:
+    - edge_ssh_socket_unit.stat.exists
+    - edge_ssh_port | int != 22
+
+- name: "SSH socket-activation portu {{ edge_ssh_port }}'ye güncelle"
+  copy:
+    dest: /etc/systemd/system/ssh.socket.d/override.conf
+    content: |
+      [Socket]
+      ListenStream=
+      ListenStream={{ edge_ssh_port }}
+    mode: "0644"
+  when:
+    - edge_ssh_socket_unit.stat.exists
+    - edge_ssh_port | int != 22
+  notify:
+    - reload systemd
+    - restart ssh.socket
+
+- name: eski ssh.socket override'ı kaldır (22'ye dönüş)
+  file:
+    path: /etc/systemd/system/ssh.socket.d/override.conf
+    state: absent
+  when: edge_ssh_port | int == 22
+  notify:
+    - reload systemd
+    - restart ssh.socket
+
+- name: fail2ban kur (sshd brute-force)
+  apt: { name: fail2ban, state: present }
+  when: edge_fail2ban_enabled | bool
+
+- name: fail2ban jail (sshd)
+  template: { src: jail.local.j2, dest: /etc/fail2ban/jail.local, mode: "0644" }
+  when: edge_fail2ban_enabled | bool
+  notify: restart fail2ban
+
+- name: fail2ban aktif
+  systemd: { name: fail2ban, enabled: true, state: started }
+  when: edge_fail2ban_enabled | bool

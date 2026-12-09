@@ -1,0 +1,19 @@
+{
+  "deployment_id": "example-single-integration",
+  "freeze": false,
+  "workloads": {
+    "integration": {
+      "approval": "manual",
+      "current_version": null,
+      "channel": "standard",
+      "minimum_version": "0.1.0",
+      "maximum_version_exclusive": "1.0.0",
+      "image_repositories": {
+        "integration": "registry.example.invalid/workloads/integration",
+        "integration-ui": "registry.example.invalid/workloads/integration-ui",
+        "integration-mongodb": "mongo",
+        "integration-proxy": "nginx"
+      }
+    }
+  }
+}

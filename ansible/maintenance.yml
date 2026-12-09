@@ -1,0 +1,29 @@
+---
+- name: Controlled single-node or HA maintenance
+  hosts: "*_cp:*_workers"
+  serial: 1
+  become: true
+  tasks:
+    - ansible.builtin.assert:
+        that:
+          - maintenance_change_id is defined
+          - kubernetes_node_name is defined
+          - platform_topology in ['single-node', 'ha']
+          - platform_topology != 'single-node' or (single_node_outage_accepted | default(false) | bool)
+          - restore_test_reference is defined
+    - name: Drain without deleting local data or overriding PDB
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, drain, "{{ kubernetes_node_name }}", --ignore-daemonsets, --timeout=300s]
+      delegate_to: "{{ init_node }}"
+    - name: Reboot one node
+      ansible.builtin.reboot:
+        reboot_timeout: 900
+    - name: Wait for node Ready
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, wait, "node/{{ kubernetes_node_name }}", --for=condition=Ready, --timeout=300s]
+      delegate_to: "{{ init_node }}"
+      changed_when: false
+    - name: Uncordon after health check
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, uncordon, "{{ kubernetes_node_name }}"]
+      delegate_to: "{{ init_node }}"

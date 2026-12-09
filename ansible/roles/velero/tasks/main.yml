@@ -1,0 +1,98 @@
+---
+- name: Configure verified Velero backup
+  when: velero_enabled and inventory_hostname == init_node
+  block:
+    - name: Require private credentials and explicit recovery contract
+      ansible.builtin.assert:
+        that:
+          - velero_access_key | length > 0
+          - velero_secret_key | length > 0
+          - velero_s3_url is match('^https://')
+          - velero_artifact_url is match('^https://')
+          - velero_artifact_sha256 is match('^[a-f0-9]{64}$')
+          - velero_aws_plugin is search('@sha256:[a-f0-9]{64}$')
+          - velero_namespaces | length > 0
+          - velero_offsite_reference is defined
+          - velero_ca_file is defined
+      no_log: true
+    - name: Create artifact cache
+      ansible.builtin.file:
+        path: /var/cache/platform/velero
+        state: directory
+        mode: '0700'
+    - name: Download checksum-locked Velero archive
+      ansible.builtin.get_url:
+        url: '{{ velero_artifact_url }}'
+        dest: /var/cache/platform/velero/archive.tar.gz
+        checksum: 'sha256:{{ velero_artifact_sha256 }}'
+        mode: '0600'
+    - name: Extract verified Velero archive
+      ansible.builtin.unarchive:
+        src: /var/cache/platform/velero/archive.tar.gz
+        dest: /var/cache/platform/velero
+        remote_src: true
+    - name: Install selected Velero executable
+      ansible.builtin.copy:
+        remote_src: true
+        src: '/var/cache/platform/velero/velero-{{ velero_version }}-linux-amd64/velero'
+        dest: /usr/local/bin/velero
+        mode: '0755'
+    - name: Install with temporary private credentials
+      block:
+        - ansible.builtin.copy:
+            dest: /run/platform-velero-creds
+            mode: '0600'
+            content: |
+              [default]
+              aws_access_key_id={{ velero_access_key }}
+              aws_secret_access_key={{ velero_secret_key }}
+          no_log: true
+        - name: Render desired installation without applying
+          ansible.builtin.command:
+            argv:
+              - velero
+              - install
+              - --dry-run
+              - --output=yaml
+              - --provider=aws
+              - '--plugins={{ velero_aws_plugin }}'
+              - '--bucket={{ velero_bucket }}'
+              - --secret-file=/run/platform-velero-creds
+              - --use-volume-snapshots=false
+              - --use-node-agent
+              - '--cacert={{ velero_ca_file }}'
+              - '--backup-location-config=region=minio,s3ForcePathStyle=true,s3Url={{ velero_s3_url }}'
+          register: velero_render
+          changed_when: false
+          no_log: true
+        - name: Apply desired Velero installation
+          ansible.builtin.command:
+            argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, apply, -f, '-']
+            stdin: '{{ velero_render.stdout }}'
+          no_log: true
+      always:
+        - ansible.builtin.file:
+            path: /run/platform-velero-creds
+            state: absent
+          no_log: true
+    - name: Apply namespace-scoped backup schedule
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, apply, -f, '-']
+        stdin: '{{ schedule_manifest | to_json }}'
+      vars:
+        schedule_manifest:
+          apiVersion: velero.io/v1
+          kind: Schedule
+          metadata: {name: platform-daily, namespace: velero}
+          spec:
+            schedule: '{{ velero_schedule }}'
+            template:
+              includedNamespaces: '{{ velero_namespaces }}'
+              ttl: '{{ velero_retention_hours }}'
+              defaultVolumesToFsBackup: true
+              storageLocation: default
+              itemOperationTimeout: 1h
+    - name: Wait for Velero deployment
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, -n, velero, rollout, status, deployment/velero, --timeout=300s]
+      changed_when: false

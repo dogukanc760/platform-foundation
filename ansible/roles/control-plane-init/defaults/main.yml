@@ -1,0 +1,9 @@
+---
+kube_vip_version: "v0.8.7"
+kubernetes_version: ""
+
+cni: "calico"
+
+kube_proxy_replacement: false
+
+use_kube_vip: false

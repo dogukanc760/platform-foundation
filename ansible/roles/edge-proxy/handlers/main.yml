@@ -1,0 +1,33 @@
+---
+- name: sysctl reload
+  command: sysctl --system
+
+- name: reload systemd
+  systemd: { daemon_reload: true }
+
+- name: restart sshd
+  systemd: { name: ssh, state: restarted }
+
+- name: restart ssh.socket
+  systemd: { name: ssh.socket, state: restarted }
+  ignore_errors: true
+
+- name: restart fail2ban
+  systemd: { name: fail2ban, state: restarted }
+
+- name: reload nftables
+  command: nft -f /etc/nftables.conf
+
+- name: reload nginx
+  systemd: { name: nginx, state: reloaded }
+
+- name: restart nginx
+  systemd: { name: nginx, state: restarted }
+
+- name: restart auditd
+  command: service auditd restart
+  changed_when: false
+
+- name: restart crowdsec
+  systemd: { name: crowdsec, state: restarted }
+  ignore_errors: true

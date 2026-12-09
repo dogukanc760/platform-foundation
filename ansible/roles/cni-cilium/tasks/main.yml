@@ -1,0 +1,74 @@
+---
+
+- name: helm var mı
+  command: helm version --short
+  register: _helm_check
+  changed_when: false
+  failed_when: false
+
+- name: "HATA: helm yok — intranet mirror'dan kur (README: Cilium bootstrap)"
+  fail:
+    msg: "helm bulunamadı. Cilium helm ile kurulur; iç mirror'dan helm binary'sini kurup tekrar çalıştır."
+  when: _helm_check.rc != 0
+
+- name: Cilium helm repo ekle
+  command: "helm repo add {{ cilium_helm_repo_name }} {{ cilium_helm_repo_url }}"
+  register: _repo_add
+  changed_when: "'has been added' in _repo_add.stdout"
+  failed_when: _repo_add.rc != 0 and 'already exists' not in _repo_add.stderr
+
+- name: Cilium helm repo güncelle
+  command: helm repo update {{ cilium_helm_repo_name }}
+  changed_when: false
+
+- name: Cilium values render et
+  template:
+    src: cilium-values.yaml.j2
+    dest: /root/cilium-values.yaml
+    mode: "0600"
+
+- name: Cilium zaten kurulu mu (kube-system ds/cilium)
+  command: kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system get ds cilium --no-headers
+  register: _cilium_check
+  changed_when: false
+  failed_when: false
+
+- name: Cilium install/upgrade (Hubble ile)
+  command: >
+    helm upgrade --install cilium {{ cilium_helm_repo_name }}/cilium
+    --version {{ cilium_version }}
+    --namespace kube-system
+    --values /root/cilium-values.yaml
+    --kubeconfig /etc/kubernetes/admin.conf
+  register: _cilium_install
+  changed_when: "'has been upgraded' in _cilium_install.stdout or 'has been installed' in _cilium_install.stdout"
+
+- name: Cilium DaemonSet Ready bekle (node'ların Ready olması için)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system
+    rollout status ds/cilium --timeout=240s
+  changed_when: false
+
+- name: Hubble relay Ready bekle (non-fatal — sadece observability, cluster'ı bloke etmez)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system
+    rollout status deploy/hubble-relay --timeout=180s
+  when: hubble_enabled | bool and hubble_relay_enabled | bool
+  register: _hubble_relay_wait
+  changed_when: false
+  failed_when: false
+
+- name: "UYARI: hubble-relay Ready değil (Hubble UI/observability — cluster çalışır)"
+  debug:
+    msg: >-
+      hubble-relay 180s'de Ready olmadı (rc={{ _hubble_relay_wait.rc | default('?') }}).
+      Cluster ve integration'i ETKİLEMEZ. Sonra kontrol:
+      kubectl -n kube-system get pods -l k8s-app=hubble-relay ; kubectl -n kube-system logs deploy/hubble-relay
+  when: _hubble_relay_wait is defined and (_hubble_relay_wait.rc | default(0)) != 0
+
+- name: "BİLGİ: Cilium + Hubble kuruldu"
+  debug:
+    msg:
+      - "Cilium {{ cilium_version }} kuruldu (kube-proxy replacement={{ kube_proxy_replacement | default(false) }})."
+      - "ServiceMonitor'lar KAPALI kuruldu → 'terraform apply' Grafana/Prometheus entegrasyonunu (hubble_enabled=true) ekler."
+      - "CLI ile doğrulama: cilium status  /  cilium-dbg status  /  hubble status"

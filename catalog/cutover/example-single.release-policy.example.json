@@ -1,0 +1,22 @@
+{
+  "deployment_id": "example-single",
+  "freeze": false,
+  "workloads": {
+    "platform": {
+      "approval": "manual",
+      "current_version": null,
+      "channel": "standard",
+      "minimum_version": "0.1.0",
+      "maximum_version_exclusive": "1.0.0",
+      "image_repositories": {
+        "api": "registry.example.invalid/workloads/sample-api",
+        "api-init": "busybox",
+        "ui-shared": "registry.example.invalid/workloads/sample-ui-shared",
+        "ui-auth": "registry.example.invalid/workloads/sample-ui-auth",
+        "ui-module-a": "registry.example.invalid/workloads/sample-ui-module-a",
+        "ui-module-b": "registry.example.invalid/workloads/sample-ui-module-b",
+        "redis": "redis"
+      }
+    }
+  }
+}

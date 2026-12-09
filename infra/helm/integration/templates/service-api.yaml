@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "integration.fullname" . }}
+  labels:
+    {{- include "integration.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "integration.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+      protocol: TCP
+    {{- if .Values.smsBridge.enabled }}
+    - name: sms
+      port: {{ .Values.smsBridge.servicePort }}
+      targetPort: {{ .Values.smsBridge.listenPort }}
+      protocol: TCP
+    {{- end }}

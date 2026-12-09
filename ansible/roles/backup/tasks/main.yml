@@ -1,0 +1,38 @@
+---
+- name: Require verified off-node recovery inputs
+  ansible.builtin.assert:
+    that:
+      - backup_mount is defined
+      - backup_mount is match('^/[a-zA-Z0-9/_-]+$')
+      - backup_age_recipient is defined
+      - backup_age_recipient is match('^age1[a-z0-9]+$')
+      - deployment_id is match('^[a-z][a-z0-9-]+$')
+      - backup_restore_test_reference is defined
+  when: inventory_hostname == init_node
+- name: Install backup configuration directory
+  ansible.builtin.file:
+    path: /etc/platform
+    state: directory
+    mode: '0700'
+  when: inventory_hostname == init_node
+- name: Write non-secret recovery configuration
+  ansible.builtin.copy:
+    dest: /etc/platform/backup.env
+    mode: '0600'
+    content: |
+      BACKUP_MOUNT={{ backup_mount }}
+      AGE_RECIPIENT={{ backup_age_recipient }}
+      DEPLOYMENT_ID={{ deployment_id }}
+      RETENTION_DAYS={{ backup_retention_days | default(14) | int }}
+  when: inventory_hostname == init_node
+- name: Install encrypted backup command
+  ansible.builtin.copy:
+    src: '{{ playbook_dir }}/../infra/k8s-setup/09-backup-etcd.sh'
+    dest: /usr/local/sbin/platform-etcd-backup.sh
+    mode: '0750'
+  when: inventory_hostname == init_node
+- name: Install bounded backup timer
+  ansible.builtin.command: /usr/local/sbin/platform-etcd-backup.sh --install-timer
+  args:
+    creates: /etc/systemd/system/platform-etcd-backup.timer
+  when: inventory_hostname == init_node

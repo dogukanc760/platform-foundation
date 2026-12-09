@@ -1,0 +1,11 @@
+[example_cp]
+node-1 ansible_host=192.0.2.10 kubernetes_node_name=node-1
+node-2 ansible_host=192.0.2.11 kubernetes_node_name=node-2
+node-3 ansible_host=192.0.2.12 kubernetes_node_name=node-3
+[example_workers]
+[all:vars]
+ansible_user=platform-admin
+init_node=node-1
+platform_topology=ha
+platform_failure_domains=3
+use_kube_vip=true

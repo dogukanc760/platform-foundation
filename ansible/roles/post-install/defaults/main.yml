@@ -1,0 +1,21 @@
+---
+
+metallb_version: "0.14.9"
+metrics_server_url: "https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml"
+local_path_version: "v0.0.30"
+
+metallb_ip_start: ""
+metallb_ip_end: ""
+metallb_interface: "{{ vip_interface | default('') }}"
+
+prepull_pause_image: "registry.k8s.io/pause:3.10"
+prepull_images_common:
+  - "registry.k8s.io/coredns/coredns:v1.11.1"
+  - "docker.io/redis:7-alpine"
+  - "docker.io/busybox:1.37"
+prepull_images_calico:
+  - "docker.io/calico/node:v3.28.2"
+  - "docker.io/calico/cni:v3.28.2"
+prepull_images_cilium:
+  - "quay.io/cilium/cilium:v1.16.5"
+  - "quay.io/cilium/operator-generic:v1.16.5"

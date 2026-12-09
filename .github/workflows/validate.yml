@@ -1,0 +1,36 @@
+name: Validate reference platform
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PLATFORM_CACHE_DIR: /tmp/platform-validation
+      PLATFORM_CHART_CACHE: /tmp/platform-validation/charts
+      ANSIBLE_LOCAL_TEMP: /tmp/platform-validation/ansible
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Install validation dependencies
+        run: |
+          python -m pip install -r tools/requirements.txt ansible-core==2.21.1
+          ansible-galaxy collection install -r ansible/requirements.yml
+          python tools/bootstrap_tools.py --bin-dir /tmp/platform-validation/bin
+          echo "/tmp/platform-validation/bin" >> "$GITHUB_PATH"
+          python tools/cache_charts.py --cache "$PLATFORM_CHART_CACHE"
+      - name: Validate without production credentials
+        run: bash ci/validate.sh

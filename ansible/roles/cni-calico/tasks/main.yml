@@ -1,0 +1,32 @@
+---
+- name: Require explicit Calico chart version and mirror
+  ansible.builtin.assert:
+    that:
+      - calico_chart_version is defined
+      - calico_chart_repository is defined
+      - calico_chart_repository is match('^https://')
+- name: Install Calico operator for a new cluster
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - tigera-operator
+      - tigera-operator
+      - --repo
+      - "{{ calico_chart_repository }}"
+      - --version
+      - "{{ calico_chart_version }}"
+      - --namespace
+      - tigera-operator
+      - --create-namespace
+      - --set
+      - "installation.calicoNetwork.ipPools[0].cidr={{ pod_cidr }}"
+      - --wait
+      - --timeout
+      - 10m
+  when: not admin_conf.stat.exists
+- name: Wait for Calico nodes
+  ansible.builtin.command:
+    argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, -n, calico-system, rollout, status, daemonset/calico-node, --timeout=300s]
+  changed_when: false

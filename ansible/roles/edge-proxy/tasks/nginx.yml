@@ -1,0 +1,67 @@
+---
+
+- name: nginx kur
+  apt: { name: nginx, state: present }
+
+- name: nginx lua modülü (CrowdSec bouncer için — crowdsec aktifse)
+  apt: { name: libnginx-mod-http-lua, state: present }
+  when: edge_crowdsec_enabled | bool
+
+- name: nginx çalışma dizinleri (sandbox bind-mount için şart)
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+  loop:
+    - /var/cache/nginx
+    - /var/lib/nginx
+    - /var/log/nginx
+
+- name: nginx ana config (hardened http bloğu — real_ip CF, rate zone, tokens off)
+  template: { src: nginx.conf.j2, dest: /etc/nginx/nginx.conf, mode: "0644" }
+  notify: reload nginx
+
+- name: default site kaldır
+  file: { path: "{{ item }}", state: absent }
+  loop:
+    - /etc/nginx/sites-enabled/default
+    - /etc/nginx/sites-available/default
+  notify: reload nginx
+
+- name: host→upstream map
+  template: { src: nginx-maps.conf.j2, dest: /etc/nginx/conf.d/00-maps.conf, mode: "0644" }
+  notify: reload nginx
+
+- name: edge site (server blokları)
+  template: { src: nginx-site.conf.j2, dest: /etc/nginx/conf.d/10-edge.conf, mode: "0644" }
+  notify: reload nginx
+
+- name: nginx systemd sandbox override dizini
+  file: { path: /etc/systemd/system/nginx.service.d, state: directory, mode: "0755" }
+
+- name: nginx systemd sandbox
+  copy:
+    dest: /etc/systemd/system/nginx.service.d/override.conf
+    content: |
+      [Service]
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+      PrivateTmp=yes
+      ProtectKernelTunables=yes
+      ProtectControlGroups=yes
+      RestrictSUIDSGID=yes
+      ReadWritePaths=/var/log/nginx /var/cache/nginx /var/lib/nginx /run
+    mode: "0644"
+  notify:
+    - reload systemd
+    - restart nginx
+
+- name: nginx config testi
+  command: nginx -t
+  changed_when: false
+
+- name: nginx aktif
+  systemd: { name: nginx, enabled: true, state: started }

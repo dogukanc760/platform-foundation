@@ -1,0 +1,66 @@
+defaultImage:
+  pullPolicy: Always
+imagePullSecrets:
+- name: registry-credentials
+podAnnotations: {}
+modules:
+  shared:
+    enabled: true
+    image:
+      repository: registry.example.invalid/workloads/platform-shared
+      tag: VERSION_REQUIRED
+    env: {}
+  auth:
+    enabled: true
+    image:
+      repository: registry.example.invalid/workloads/platform-auth
+      tag: VERSION_REQUIRED
+    env: {}
+  module-a:
+    enabled: true
+    image:
+      repository: registry.example.invalid/workloads/platform-module-a
+      tag: VERSION_REQUIRED
+    env: {}
+  module-b:
+    enabled: true
+    image:
+      repository: registry.example.invalid/workloads/platform-module-b
+      tag: VERSION_REQUIRED
+    env: {}
+service:
+  type: ClusterIP
+  port: 80
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+    ephemeral-storage: 64Mi
+  limits:
+    cpu: '1'
+    memory: 512Mi
+    ephemeral-storage: 1Gi
+replicaCount: 1
+nextRuntimeSubstitution: false
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 15
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 10
+  failureThreshold: 3
+securityContext:
+  allowPrivilegeEscalation: false
+  seccompProfile:
+    type: RuntimeDefault
+ha: false
+rollout:
+  maxSurge: 0
+  maxUnavailable: 1

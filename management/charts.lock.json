@@ -1,0 +1,32 @@
+{
+  "rancher": {
+    "repository": "https://releases.rancher.com/server-charts/stable",
+    "version": "2.15.3",
+    "url": "https://releases.rancher.com/server-charts/stable/rancher-2.15.3.tgz",
+    "sha256": "343888c66421a9f5666b562cdfeca751d63da994edbe7b1b36752f8ffcf5ecd4"
+  },
+  "atlantis": {
+    "repository": "https://runatlantis.github.io/helm-charts",
+    "version": "7.4.0",
+    "url": "https://github.com/runatlantis/helm-charts/releases/download/atlantis-7.4.0/atlantis-7.4.0.tgz",
+    "sha256": "74b7fa5b2f4ce0619a754d4bbc731efb4a35058de49f47f5ffb8fc6d1a9892a5"
+  },
+  "vault": {
+    "repository": "https://helm.releases.hashicorp.com",
+    "version": "0.34.1",
+    "url": "https://helm.releases.hashicorp.com/vault-0.34.1.tgz",
+    "sha256": "df4c37fac32496892ff1e1d6fd7954d3a402cc7b1b2b4c2226af11b8a57564c4"
+  },
+  "external-secrets": {
+    "repository": "https://charts.external-secrets.io",
+    "version": "2.15.0",
+    "url": "https://github.com/external-secrets/external-secrets/releases/download/helm-chart-2.15.0/external-secrets-2.15.0.tgz",
+    "sha256": "ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d"
+  },
+  "semaphore": {
+    "repository": "https://semaphoreui.github.io/charts",
+    "version": "16.2.2",
+    "url": "https://github.com/semaphoreui/charts/releases/download/semaphore-16.2.2/semaphore-16.2.2.tgz",
+    "sha256": "a7802961495579054262740908e71effa9d8d5858a15ef187d2de77498b35945"
+  }
+}

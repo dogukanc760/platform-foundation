@@ -1,0 +1,33 @@
+image:
+  repository: redis
+  tag: 7-alpine
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 6379
+persistence:
+  enabled: true
+  storageClass: local-path
+  size: 1Gi
+securityContext:
+  allowPrivilegeEscalation: false
+  seccompProfile:
+    type: RuntimeDefault
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+    ephemeral-storage: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+    ephemeral-storage: 1Gi
+config:
+  maxmemory: 200mb
+  maxmemoryPolicy: allkeys-lru
+  appendonly: 'yes'
+  save: ''
+  tcpKeepalive: '60'
+  lazyfreeEnabled: true
+  slowlogLogSlowerThan: '10000'
+  slowlogMaxLen: '128'

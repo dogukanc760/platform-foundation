@@ -1,0 +1,9 @@
+---
+- name: node zaten join olmuş mu?
+  stat: { path: /etc/kubernetes/kubelet.conf }
+  register: kubelet_conf
+
+- name: kubeadm join (worker — --control-plane YOK)
+  command: "{{ hostvars[init_node].cp_join_command }}"
+  when: not kubelet_conf.stat.exists
+  no_log: true

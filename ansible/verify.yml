@@ -1,0 +1,8 @@
+---
+
+- name: Post-terraform doğrulama + Sophos DNS rehberi
+  hosts: "*_cp"
+  become: true
+  roles:
+    - role: dns-verify
+      when: inventory_hostname == init_node

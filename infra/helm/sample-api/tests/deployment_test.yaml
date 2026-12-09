@@ -1,0 +1,18 @@
+suite: sample-api deployment
+templates:
+  - deployment.yaml
+tests:
+  - it: Deployment kind render ediliyor
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: Ölü Keel annotation'ı içermez (Flux'a geçildi — D1/#1)
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "keel\\.sh"
+
+  - it: Güvenli securityContext tabanı mevcut (allowPrivilegeEscalation:false)
+    asserts:
+      - matchRegexRaw:
+          pattern: "allowPrivilegeEscalation:\\s*false"

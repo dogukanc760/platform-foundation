@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Trusted Atlantis entrypoint; install outside the pull-request checkout."""
+import os
+from pathlib import Path
+import re
+import sys
+sys.path.insert(0, '/opt/platform/tools')
+from runtime import Refused, read, run, write_private
+import runner
+
+try:
+    action = sys.argv[1]
+    project = os.environ['PROJECT_NAME']
+    pull = os.environ['PULL_NUM']
+    if not re.fullmatch(r'[a-z][a-z0-9-]*--(cluster|customer|management)', project) or not pull.isdecimal():
+        raise Refused('Invalid Atlantis project or PR identity')
+    deployment, stack = project.rsplit('--', 1)
+    root = Path(run(['git', 'rev-parse', '--show-toplevel']).strip()).resolve()
+    expected_dir = root / 'infra/stacks' / stack
+    if Path.cwd().resolve() != expected_dir:
+        raise Refused('Project directory differs from trusted stack mapping')
+    binding = Path('/run/platform/targets') / (deployment + '.json')
+    inputs = Path('/run/platform/inputs') / (project + '.json')
+    directory = Path('/atlantis-data/platform-runs') / project / pull
+    if action == 'plan':
+        # Each replan gets an independent directory; the private pointer is replaced atomically.
+        import uuid
+        current = directory / str(uuid.uuid4())
+        meta = runner.plan(root, binding, deployment, stack, current, inputs)
+        if not meta['allowed']: raise Refused('Plan contains prohibited destructive actions')
+        write_private(directory / 'approved-candidate.json', {'run': str(current), 'sha256': meta['plan_sha256']})
+        # Atlantis tracks this plan artifact; execution uses the checked private copy.
+        import shutil
+        shutil.copyfile(current / 'plan.tfplan', os.environ['PLANFILE'])
+        os.chmod(os.environ['PLANFILE'], 0o600)
+        print('Plan digest: ' + meta['plan_sha256'])
+        for change in meta['changes']: print(change['address'], ','.join(change['actions']))
+    elif action == 'apply':
+        current = read(directory / 'approved-candidate.json')
+        runner.apply(root, current['run'], binding, current['sha256'])
+    else: raise Refused('Only plan and apply are supported')
+except (Refused, KeyError, OSError, ValueError) as exc:
+    print(str(exc) if isinstance(exc, Refused) else 'Missing trusted Atlantis runtime configuration', file=sys.stderr)
+    sys.exit(2)

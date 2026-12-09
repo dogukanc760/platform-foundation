@@ -1,0 +1,28 @@
+---
+- name: Read current kubelet configuration
+  ansible.builtin.slurp:
+    src: /var/lib/kubelet/config.yaml
+  register: kubelet_current
+- name: Merge bounded resource settings without overwriting cluster settings
+  ansible.builtin.copy:
+    dest: /var/lib/kubelet/config.yaml
+    owner: root
+    group: root
+    mode: '0600'
+    backup: true
+    content: "{{ (kubelet_current.content | b64decode | from_yaml) | combine(kubelet_limits) | to_nice_yaml }}"
+  vars:
+    kubelet_limits:
+      podPidsLimit: "{{ kubelet_pod_pids_limit | int }}"
+      systemReserved: "{{ kubelet_system_reserved }}"
+      kubeReserved: "{{ kubelet_kube_reserved }}"
+      containerLogMaxSize: 10Mi
+      containerLogMaxFiles: 3
+      imageGCHighThresholdPercent: 85
+      imageGCLowThresholdPercent: 70
+      evictionHard:
+        memory.available: 200Mi
+        nodefs.available: 10%
+        imagefs.available: 15%
+        nodefs.inodesFree: 5%
+  notify: Restart kubelet with limits

@@ -1,0 +1,9 @@
+image:
+  repository: registry.example.invalid/workloads/integration-ui
+  tag: VERSION_REQUIRED
+  pullPolicy: Always
+imagePullSecrets:
+- name: registry-credentials
+service:
+  type: ClusterIP
+  port: 80

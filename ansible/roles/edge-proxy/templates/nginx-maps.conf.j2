@@ -1,0 +1,6 @@
+map $host $platform_upstream {
+    default "";
+{% for u in edge_upstreams %}
+    "{{ u.host }}" {{ u.ip }};
+{% endfor %}
+}

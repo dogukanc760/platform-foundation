@@ -1,0 +1,14 @@
+{
+  "domain": "management.example.test",
+  "ingress_class": "nginx",
+  "storage_class": "replicated-storage",
+  "git_repository": "github.com/example/platform-foundation",
+  "git_bot_user": "platform-bot",
+  "semaphore_db_host": "db.example.test",
+  "semaphore_db_name": "semaphore",
+  "runner_image": "registry.example.test/platform-runner@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "certificate_issuer": "internal-ca",
+  "ha": true,
+  "failure_domains": 3,
+  "private_ca": true
+}

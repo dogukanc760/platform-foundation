@@ -1,0 +1,49 @@
+---
+
+- name: Ingress LoadBalancer VIP'ini al (Sophos hedefi = bu, node IP DEĞİL)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n ingress-nginx
+    get svc ingress-nginx-controller -o jsonpath={.status.loadBalancer.ingress[0].ip}
+  register: _lb_ip
+  changed_when: false
+  failed_when: false
+
+- name: Sophos hedef IP'sini belirle (LB VIP yoksa node IP'ye düş)
+  set_fact:
+    _dns_target: "{{ _lb_ip.stdout if (_lb_ip.stdout | default('') | length > 0) else ansible_default_ipv4.address }}"
+
+- name: "[1/3] Ingress erişim testi ({{ verify_subdomain }}.{{ base_domain }})"
+  shell: >
+    curl -sk -o /dev/null -w '%{http_code}'
+    --resolve "{{ verify_subdomain }}.{{ base_domain }}:443:{{ _dns_target }}"
+    "https://{{ verify_subdomain }}.{{ base_domain }}"
+  register: _http_code
+  changed_when: false
+  failed_when: false
+
+- name: "[2/3] SSL sertifika durumu"
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf get certificate -A
+    -o jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name}: {.status.conditions[0].status}{"\n"}{end}
+  register: _certs
+  changed_when: false
+  failed_when: false
+
+- name: "[3/3] Port 80/443 dinleniyor mu"
+  shell: "ss -tlnp 2>/dev/null | grep -E ':(80|443) ' || true"
+  register: _ports
+  changed_when: false
+
+- name: "══ Doğrulama sonucu + Sophos rehberi ══"
+  debug:
+    msg:
+      - "Ingress HTTP: {{ _http_code.stdout | default('000') }} (200/301/302/308 = OK)"
+      - "Sertifikalar:  {{ _certs.stdout_lines | default(['(bulunamadı — cert-manager?)']) }}"
+      - "Dinlenen port: {{ _ports.stdout_lines | default(['(80/443 yok!)']) }}"
+      - "───────────────────────────────────────────────────────"
+      - "SOPHOS STATIC DNS (harici cihazda — insan tanımlar):"
+      - "  *.{{ base_domain }}  →  {{ _dns_target }}   (ingress LoadBalancer VIP)"
+      - "  Sophos > Hosts and Services > IP Host: platform-ingress = {{ _dns_target }}"
+      - "  Sophos > DNS > Request Routes: *.{{ base_domain }} → {{ _dns_target }}"
+      - "⚠️  Client'larda Google DNS (8.8.8.8) OLMAMALI → Sophos DNS kullanılmalı."
+      - "SSL akışı: cert-manager → Cloudflare TXT challenge → Let's Encrypt (A kaydı YOK, sadece TXT)."

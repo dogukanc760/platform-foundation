@@ -1,0 +1,50 @@
+---
+
+- name: "preflight — admin pubkey GEÇERLİ olmalı (placeholder/boş değil → kilitlenme önlenir)"
+  assert:
+    that:
+      - edge_admin_pubkey | length > 0
+      - edge_admin_pubkey is match('^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+) [A-Za-z0-9+/=]{60,}')
+      - "'AAAA...' not in edge_admin_pubkey"
+    fail_msg: >-
+      edge_admin_pubkey GEÇERSİZ (boş ya da 'ssh-ed25519 AAAA...' placeholder'ı). root login +
+      parola auth kapatılacağı için GERÇEK public key şart (vault'ta `ssh-keygen` çıktısının tam
+      hali). Aksi halde platform-admin'e geçersiz anahtar kurulur ve makineye erişim kaybı olur.
+
+- name: "preflight — SSH allowlist 0.0.0.0/0 olmamalı"
+  assert:
+    that: "'0.0.0.0/0' not in edge_ssh_allowlist"
+    fail_msg: "edge_ssh_allowlist 0.0.0.0/0 içeremez — SSH'ı tüm internete açamayız."
+
+- name: "preflight — origin cert/key verildi mi (nginx TLS için)"
+  assert:
+    that:
+      - edge_origin_cert_content | length > 0
+      - edge_origin_key_content | length > 0
+    fail_msg: >-
+      Cloudflare Origin cert/key boş. edge_origin_cert_content + edge_origin_key_content
+      ver (vault). (Üret: Cloudflare → SSL/TLS → Origin Server → Create Certificate, *.example.invalid)
+
+- import_tasks: base-hardening.yml
+  tags: [base, hardening]
+- import_tasks: users.yml
+  tags: [users, hardening]
+- import_tasks: ssh.yml
+  tags: [ssh, hardening]
+- import_tasks: firewall.yml
+  tags: [firewall, hardening]
+- import_tasks: tls-cert.yml
+  tags: [tls, nginx]
+- import_tasks: nginx.yml
+  tags: [nginx]
+- import_tasks: waf.yml
+  tags: [waf, security]
+- import_tasks: monitoring.yml
+  tags: [monitoring]
+
+- name: "ÖZET"
+  debug:
+    msg:
+      - "edge-proxy kuruldu. Sonraki: Cloudflare DNS (FQDN'ler → bu public IP, proxied/turuncu)"
+      - "+ SSL Full(Strict) + Access (argocd/grafana). Doğrulama: docs task list Faz 6."
+      - "SSH artık port {{ edge_ssh_port }}, user {{ edge_admin_user }}, sadece key."

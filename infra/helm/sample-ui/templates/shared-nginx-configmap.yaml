@@ -1,0 +1,75 @@
+{{- if .Values.modules.shared.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sample-ui.fullname" . }}-shared-nginx
+  labels:
+    {{- include "sample-ui.labels" . | nindent 4 }}
+data:
+  nginx.conf.template: |
+    user  nginx;
+    worker_processes  auto;
+
+    error_log  /var/log/nginx/error.log notice;
+    pid        /var/run/nginx.pid;
+
+    events {
+        worker_connections  1024;
+    }
+
+    http {
+        include       /etc/nginx/mime.types;
+        default_type  application/octet-stream;
+
+        log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                          '$status $body_bytes_sent "$http_referer" '
+                          '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log  /var/log/nginx/access.log  main;
+
+        resolver 10.96.0.10 valid=10s ipv6=off;
+
+        server {
+            listen 80;
+            server_name localhost;
+
+            root /usr/share/nginx/html;
+            index index.html;
+
+            add_header 'Access-Control-Allow-Origin' '*' always;
+            add_header 'Access-Control-Allow-Methods' '*' always;
+            add_header 'Access-Control-Allow-Headers' '*' always;
+
+            location ~* /assets/remoteEntry\.js$ {
+                add_header 'Access-Control-Allow-Origin' '*' always;
+                add_header 'Cache-Control' 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0' always;
+                add_header 'Pragma' 'no-cache' always;
+                add_header 'Expires' '0' always;
+                rewrite ^(?:/[^/]+)?(/assets/remoteEntry\.js)$ $1 break;
+                try_files $uri =404;
+            }
+
+            location /api/ {
+                rewrite ^/api/(.*) /$1 break;
+                set $platform_api ${PLATFORM_API};
+                proxy_pass $platform_api/;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_connect_timeout 60s;
+                proxy_send_timeout 60s;
+                proxy_read_timeout 60s;
+            }
+
+            location / {
+                try_files $uri $uri/ /index.html;
+            }
+        }
+
+        sendfile        on;
+        keepalive_timeout  65;
+        include /etc/nginx/conf.d/*.conf;
+    }
+{{- end }}

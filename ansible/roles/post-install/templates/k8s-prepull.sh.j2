@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CRICTL_CMD="crictl"
+IMAGES=(
+  "{{ prepull_pause_image }}"
+{% for img in prepull_images_common %}
+  "{{ img }}"
+{% endfor %}
+{% if cni | default('calico') == 'cilium' %}
+{% for img in prepull_images_cilium %}
+  "{{ img }}"
+{% endfor %}
+{% else %}
+{% for img in prepull_images_calico %}
+  "{{ img }}"
+{% endfor %}
+{% endif %}
+)
+
+for IMAGE in "${IMAGES[@]}"; do
+  if ! $CRICTL_CMD images | grep -q "$(echo "$IMAGE" | cut -d: -f1)"; then
+    echo "Pulling: $IMAGE"
+    $CRICTL_CMD pull "$IMAGE" 2>/dev/null || true
+  else
+    echo "Already cached: $IMAGE"
+  fi
+done

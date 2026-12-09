@@ -1,0 +1,84 @@
+---
+
+- name: manifests dizini
+  file: { path: /etc/kubernetes/manifests, state: directory, mode: "0755" }
+
+- name: kube-vip static pod (yalnız HA — init'ten ÖNCE, VIP init sırasında kalkar)
+  template:
+    src: kube-vip.yaml.j2
+    dest: /etc/kubernetes/manifests/kube-vip.yaml
+    mode: "0644"
+  when: use_kube_vip | bool
+
+- name: control-plane-endpoint belirle (HA=VIP, tek-VM=node IP)
+  set_fact:
+    _cp_endpoint: "{{ cp_vip if (use_kube_vip | bool) else (ansible_host | default(ansible_default_ipv4.address)) }}"
+
+- name: cluster zaten init edilmiş mi?
+  stat: { path: /etc/kubernetes/admin.conf }
+  register: admin_conf
+
+- name: kubeadm init (control-plane-endpoint, upload-certs)
+  command: >
+    kubeadm init
+    --control-plane-endpoint "{{ _cp_endpoint }}:6443"
+    --upload-certs
+    --pod-network-cidr "{{ pod_cidr }}"
+    {% if kubernetes_version | length > 0 %}--kubernetes-version "{{ kubernetes_version }}"{% endif %}
+    {% if cni == 'cilium' and kube_proxy_replacement | bool %}--skip-phases=addon/kube-proxy{% endif %}
+  when: not admin_conf.stat.exists
+  register: kubeadm_init
+  no_log: true
+
+- name: kubeconfig (root)
+  block:
+    - file: { path: /root/.kube, state: directory, mode: "0700" }
+    - copy: { src: /etc/kubernetes/admin.conf, dest: /root/.kube/config, remote_src: true, mode: "0600" }
+
+- name: kubelet — paralel imaj çekme (serializeImagePulls=false)
+  lineinfile:
+    path: /var/lib/kubelet/config.yaml
+    regexp: "^{{ item.k }}:"
+    line: "{{ item.k }}: {{ item.v }}"
+  loop:
+    - { k: "serializeImagePulls", v: "false" }
+    - { k: "maxParallelImagePulls", v: "3" }
+  register: _kubelet_pull_cfg
+
+- name: kubelet restart (paralel pull CNI/helm pull'undan ÖNCE etkinleşsin)
+  systemd: { name: kubelet, state: restarted }
+  when: _kubelet_pull_cfg is changed
+
+- name: control-plane taint kaldır (init node — Deployment'lar schedule olsun)
+  command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf taint nodes --all
+    node-role.kubernetes.io/control-plane-
+  register: _untaint_init
+  changed_when: "'untainted' in _untaint_init.stdout"
+  failed_when: false
+
+- name: "CNI = Cilium → cni-cilium rolünü çalıştır (eBPF + Hubble)"
+  include_role:
+    name: cni-cilium
+  when: cni == 'cilium'
+
+- name: Configure and verify Calico
+  ansible.builtin.include_role:
+    name: cni-calico
+  when: cni == 'calico'
+
+- name: worker/CP join komutu üret
+  command: kubeadm token create --print-join-command
+  register: join_cmd
+  no_log: true
+
+- name: certificate-key üret (control-plane join için)
+  command: kubeadm init phase upload-certs --upload-certs
+  register: upload_certs
+  no_log: true
+
+- name: join fact'lerini set et (init host üzerinde)
+  set_fact:
+    cp_join_command: "{{ join_cmd.stdout }}"
+    cp_certificate_key: "{{ upload_certs.stdout_lines[-1] | trim }}"
+  no_log: true

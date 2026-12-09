@@ -1,0 +1,60 @@
+image:
+  repository: registry.example.invalid/workloads/integration
+  tag: VERSION_REQUIRED
+  pullPolicy: Always
+imagePullSecrets:
+- name: registry-credentials
+service:
+  port: 8080
+smsBridge:
+  enabled: false
+  servicePort: 6202
+  listenPort: 6212
+  upstreamPort: 6202
+hostNetwork: false
+privileged: false
+mongodb:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+      ephemeral-storage: 1Gi
+  image:
+    repository: mongo
+    tag: VERSION_REQUIRED
+    pullPolicy: IfNotPresent
+  auth:
+    existingSecret: integration-mongodb
+  storage: 5Gi
+storage:
+  config: 1Gi
+  data: 5Gi
+  extensions: 1Gi
+apiBackendScheme: http
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+    ephemeral-storage: 64Mi
+  limits:
+    cpu: '2'
+    memory: 2Gi
+    ephemeral-storage: 1Gi
+proxy:
+  image: nginx:alpine
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+      ephemeral-storage: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+      ephemeral-storage: 1Gi
+command: []
+args: []
+envFromSecret: integration-runtime

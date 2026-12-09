@@ -1,0 +1,29 @@
+{
+  "deployment_id": "example-single-integration",
+  "verified": false,
+  "cluster_uid": "",
+  "context": "",
+  "kubeconfig": "",
+  "owner": "",
+  "namespace": "example-single",
+  "cluster_owner": false,
+  "argocd_controller_owner": false,
+  "cluster_prerequisites_verified": false,
+  "health_deployments": [],
+  "backends": {
+    "cluster": {
+      "endpoint": "https://state.example.invalid",
+      "bucket": "example-state",
+      "key": "example-single-integration/cluster.tfstate",
+      "region": "us-east-1",
+      "s3_compatible": true
+    },
+    "customer": {
+      "endpoint": "https://state.example.invalid",
+      "bucket": "example-state",
+      "key": "example-single-integration/customer.tfstate",
+      "region": "us-east-1",
+      "s3_compatible": true
+    }
+  }
+}

@@ -1,0 +1,44 @@
+---
+- import_playbook: preflight.yml
+
+- name: OS hazırlık (tüm control-plane node'ları)
+  hosts: "*_cp:*_workers"
+  become: true
+  roles:
+    - role: os-prep
+
+- name: Control-plane INIT (yalnız ilk node) + kube-vip
+  hosts: "*_cp"
+  become: true
+  serial: 1
+  roles:
+    - role: control-plane-init
+      when: inventory_hostname == init_node
+
+- name: Control-plane JOIN (diğer CP node'ları)
+  hosts: "*_cp"
+  become: true
+  serial: 1
+  roles:
+    - role: control-plane-join
+      when: inventory_hostname != init_node
+
+- name: Post-install addon'ları (init node) — MetalLB + metrics-server + local-path + pre-pull
+  hosts: "*_cp"
+  become: true
+  roles:
+    - role: post-install
+      when: inventory_hostname == init_node
+
+- name: Join additional workers
+  hosts: "*_workers"
+  become: true
+  serial: 1
+  roles:
+    - worker-join
+- name: Enforce node resource boundaries
+  hosts: "*_cp:*_workers"
+  become: true
+  serial: 1
+  roles:
+    - node-limits

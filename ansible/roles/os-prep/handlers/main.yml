@@ -1,0 +1,5 @@
+---
+- name: sysctl reload
+  command: sysctl --system
+- name: restart containerd
+  systemd: { name: containerd, state: restarted, daemon_reload: true }

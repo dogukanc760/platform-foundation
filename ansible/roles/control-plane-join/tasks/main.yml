@@ -1,0 +1,29 @@
+---
+
+- name: manifests dizini
+  file: { path: /etc/kubernetes/manifests, state: directory, mode: "0755" }
+
+- name: kube-vip static pod (bu CP node'da da çalışsın — VIP failover)
+  template:
+    src: "../../control-plane-init/templates/kube-vip.yaml.j2"
+    dest: /etc/kubernetes/manifests/kube-vip.yaml
+    mode: "0644"
+  when: use_kube_vip | default(false) | bool
+
+- name: bu node zaten join olmuş mu?
+  stat: { path: /etc/kubernetes/admin.conf }
+  register: admin_conf
+
+- name: kubeadm join (control-plane)
+  command: >
+    {{ hostvars[init_node].cp_join_command }}
+    --control-plane
+    --certificate-key {{ hostvars[init_node].cp_certificate_key }}
+  when: not admin_conf.stat.exists
+  no_log: true
+
+- name: kubeconfig (root)
+  block:
+    - file: { path: /root/.kube, state: directory, mode: "0700" }
+    - copy: { src: /etc/kubernetes/admin.conf, dest: /root/.kube/config, remote_src: true, mode: "0600" }
+  when: not admin_conf.stat.exists

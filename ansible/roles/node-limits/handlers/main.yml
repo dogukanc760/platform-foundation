@@ -1,0 +1,5 @@
+---
+- name: Restart kubelet with limits
+  ansible.builtin.systemd:
+    name: kubelet
+    state: restarted

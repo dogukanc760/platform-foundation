@@ -1,0 +1,69 @@
+---
+
+- name: "0) Ön-kontrol + zorunlu yedek"
+  hosts: "*_cp"
+  become: true
+  serial: 1
+  tasks:
+    - name: Yalnız mevcut (init) node'da etcd yedeği al
+      command: bash /usr/local/sbin/platform-etcd-backup.sh
+      when: inventory_hostname == init_node
+    - name: "DUR — manuel onay"
+      pause:
+        prompt: |
+          Bu playbook mevcut cluster'ı HA'ya çevirecek. Devam etmeden önce:
+            • Tam etcd + PKI yedeği alındı mı? (yukarıda)
+            • Bakım penceresi açık mı? (kısa apiserver kesintisi olur)
+            • CP-VIP ({{ cp_vip }}) MetalLB pool DIŞINDA ve boşta mı?
+          Devam için ENTER, iptal için Ctrl-C A.
+
+- name: "1) Mevcut node'a kube-vip (VIP ayağa kalksın)"
+  hosts: "*_cp"
+  become: true
+  tasks:
+    - include_role: { name: control-plane-init, tasks_from: main.yml }
+      when: inventory_hostname == init_node
+
+- name: "2) controlPlaneEndpoint + cert SAN (MANUEL — riskli)"
+  hosts: "*_cp"
+  become: true
+  tasks:
+    - name: Talimatları göster (bu adım ELLE yapılır)
+      debug:
+        msg: |
+          ⚠️ ELLE (init node'da), sırayla:
+          1. kubeadm-config'e endpoint ekle:
+             kubectl -n kube-system edit cm kubeadm-config
+             → clusterConfiguration altına: controlPlaneEndpoint: "{{ cp_vip }}:6443"
+          2. apiserver cert'ini VIP SAN'ıyla yenile:
+             mv /etc/kubernetes/pki/apiserver.{crt,key} /tmp/
+             kubeadm init phase certs apiserver
+          3. apiserver static pod'u yeniden başlat:
+             crictl ps | grep kube-apiserver → ilgili container'ı kill (kubelet yeniden oluşturur)
+          4. Doğrula: kubectl --server=https://{{ cp_vip }}:6443 get nodes  → çalışmalı
+          Bunlar OK olunca 3. adımdaki join'e geç.
+    - name: "DUR — cert/endpoint adımı tamamlandı mı?"
+      pause: { prompt: "Yukarıdaki 4 adım OK ve VIP'ten apiserver erişiliyor mu? ENTER=devam" }
+
+- name: "3) Diğer 2 CP node'u join et"
+  hosts: "*_cp"
+  become: true
+  serial: 1
+  roles:
+    - role: os-prep
+      when: inventory_hostname != init_node
+    - role: control-plane-join
+      when: inventory_hostname != init_node
+
+- name: "4) Son doğrulama"
+  hosts: "{{ init_node }}"
+  become: true
+  tasks:
+    - name: node'lar
+      command: kubectl --kubeconfig=/etc/kubernetes/admin.conf get nodes -o wide
+      changed_when: false
+      register: nodes
+    - debug: { var: nodes.stdout_lines }
+    - name: etcd üyeleri (3 olmalı)
+      shell: kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system exec -it etcd-{{ init_node }} -- etcdctl member list 2>/dev/null || echo "manuel kontrol et"
+      changed_when: false

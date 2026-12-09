@@ -1,0 +1,4 @@
+---
+
+base_domain: "example.invalid"
+verify_subdomain: "test" # erişim testi için örnek subdomain

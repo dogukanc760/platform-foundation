@@ -1,0 +1,23 @@
+---
+
+- name: nftables kur
+  apt: { name: nftables, state: present }
+
+- name: ufw varsa devre dışı (çakışma önle)
+  systemd: { name: ufw, enabled: false, state: stopped }
+  ignore_errors: true
+
+- name: nftables kuralları
+  template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0644"
+    validate: "nft -c -f %s"
+  notify: reload nftables
+
+- name: nftables servis aktif (boot'ta yükle)
+  systemd: { name: nftables, enabled: true, state: started }
+
+- name: nftables kuralları yükle
+  command: nft -f /etc/nftables.conf
+  changed_when: false

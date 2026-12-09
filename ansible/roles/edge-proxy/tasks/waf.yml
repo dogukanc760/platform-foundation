@@ -1,0 +1,44 @@
+---
+
+- name: CrowdSec apt deposu (resmi script)
+  shell: curl -s https://install.crowdsec.net | sudo sh
+  args: { creates: /etc/apt/sources.list.d/crowdsec_crowdsec.list }
+  when: edge_crowdsec_enabled | bool
+
+- name: CrowdSec + nginx bouncer kur
+  apt:
+    name: [crowdsec, crowdsec-nginx-bouncer]
+    state: present
+    update_cache: true
+  when: edge_crowdsec_enabled | bool
+  register: _cs_install
+  retries: 2
+  delay: 5
+  until: _cs_install is succeeded
+  ignore_errors: true   # repo erişilemezse pipeline durmasın (Slack/log + manuel kur)
+
+- name: CrowdSec nginx + sshd collection'ları
+  command: "cscli collections install crowdsecurity/nginx crowdsecurity/sshd --error"
+  when: edge_crowdsec_enabled | bool and _cs_install is succeeded
+  register: _cs_coll
+  changed_when: "'already' not in (_cs_coll.stderr | default(''))"
+  failed_when: false
+  notify: restart crowdsec
+
+- name: CrowdSec aktif
+  systemd: { name: crowdsec, enabled: true, state: started }
+  when: edge_crowdsec_enabled | bool and _cs_install is succeeded
+  ignore_errors: true
+
+- name: "WAF notu — CrowdSec kurulmadıysa"
+  debug:
+    msg: "⚠️ CrowdSec kurulamadı (repo?) — Cloudflare WAF (uçta) + fail2ban aktif. CrowdSec'i manuel kur."
+  when: edge_crowdsec_enabled | bool and (_cs_install is not succeeded)
+
+- name: "ModSecurity — şimdilik manuel (bkz docs 6.5)"
+  debug:
+    msg: >-
+      edge_modsecurity_enabled=true verildi ama otomatik kurulum kapalı (Ubuntu 24.04'te
+      nginx connector derleme gerektirir). Katmanlar: Cloudflare WAF (uçta) + CrowdSec (davranış)
+      yeterli; ModSecurity isteniyorsa ayrı iş olarak derlenip eklenir.
+  when: edge_modsecurity_enabled | bool

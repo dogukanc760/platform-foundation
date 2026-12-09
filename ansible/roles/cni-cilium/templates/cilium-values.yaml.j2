@@ -1,0 +1,54 @@
+
+kubeProxyReplacement: {{ kube_proxy_replacement | default(false) | bool | lower }}
+k8sServiceHost: "{{ k8s_service_host }}"
+k8sServicePort: {{ k8s_service_port }}
+
+ipam:
+  mode: {{ cilium_ipam_mode }}          # kubeadm --pod-network-cidr'den podCIDR
+routingMode: {{ cilium_routing_mode }}  # on-prem/VMware: BGP yok → vxlan tunnel
+tunnelProtocol: {{ cilium_tunnel_protocol }}
+
+operator:
+  replicas: {{ cilium_operator_replicas }}
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: {{ cilium_servicemonitor_enabled | bool | lower }}
+  dashboards:
+    enabled: true                       # Grafana dashboard ConfigMap → sidecar toplar
+    namespace: kube-system
+    label: grafana_dashboard
+    labelValue: "1"
+
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: {{ cilium_servicemonitor_enabled | bool | lower }}
+dashboards:
+  enabled: true
+  namespace: kube-system
+  label: grafana_dashboard
+  labelValue: "1"
+
+hubble:
+  enabled: {{ hubble_enabled | bool | lower }}
+  relay:
+    enabled: {{ hubble_relay_enabled | bool | lower }}
+  ui:
+    enabled: {{ hubble_ui_enabled | bool | lower }}
+    baseUrl: "{{ hubble_ui_base_url }}"   # /hubble subpath (Terraform ingress'i buna göre)
+  metrics:
+    enabled:
+      - dns:query;ignoreAAAA
+      - drop
+      - tcp
+      - flow
+      - icmp
+      - "http:exemplars=true;labelsContext=source_namespace,destination_namespace"
+    serviceMonitor:
+      enabled: {{ cilium_servicemonitor_enabled | bool | lower }}
+    dashboards:
+      enabled: true
+      namespace: kube-system
+      label: grafana_dashboard
+      labelValue: "1"

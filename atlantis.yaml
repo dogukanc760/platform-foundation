@@ -1,0 +1,44 @@
+version: 3
+parallel_plan: false
+parallel_apply: false
+projects:
+- name: example-ha--cluster
+  dir: infra/stacks/cluster
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-ha--customer
+  dir: infra/stacks/customer
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-mixed--cluster
+  dir: infra/stacks/cluster
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-mixed--customer
+  dir: infra/stacks/customer
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-single-integration--cluster
+  dir: infra/stacks/cluster
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-single-integration--customer
+  dir: infra/stacks/customer
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-single--cluster
+  dir: infra/stacks/cluster
+  workspace: default
+  autoplan:
+    enabled: false
+- name: example-single--customer
+  dir: infra/stacks/customer
+  workspace: default
+  autoplan:
+    enabled: false

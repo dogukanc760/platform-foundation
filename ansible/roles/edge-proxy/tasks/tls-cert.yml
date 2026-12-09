@@ -1,0 +1,23 @@
+---
+
+- name: nginx ssl dizini
+  file: { path: /etc/nginx/ssl, state: directory, owner: root, group: root, mode: "0700" }
+
+- name: origin cert
+  copy:
+    content: "{{ edge_origin_cert_content }}"
+    dest: "{{ edge_origin_cert_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload nginx
+
+- name: origin key (gizli)
+  copy:
+    content: "{{ edge_origin_key_content }}"
+    dest: "{{ edge_origin_key_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: reload nginx

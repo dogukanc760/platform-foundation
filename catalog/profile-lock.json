@@ -1,0 +1,7 @@
+{
+  "version": "example-v1",
+  "sha256": {
+    "infra/variables.tf": "75005484cee224922a2e645ccf1963ea2422ca64c601cf81201a5b5d12bb931c",
+    "infra/profiles.tf": "c89a800d9615a6621702f613dafff78f1269a519063cbfe8d9646771f6485fe7"
+  }
+}

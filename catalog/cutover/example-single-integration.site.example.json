@@ -1,0 +1,84 @@
+{
+  "deployment_id": "example-single-integration",
+  "cutover_reviewed": false,
+  "live_overrides_imported": false,
+  "secret_targets_verified": false,
+  "state_ownership_verified": false,
+  "capacity_verified": false,
+  "topology": "single-node",
+  "failure_domains": 1,
+  "reliability": {
+    "max_surge": 0,
+    "max_unavailable": 1,
+    "db_pool_scope": "worker",
+    "terminating_pods": 1,
+    "db_reserved_connections": 10,
+    "waf_replicas": 1,
+    "quota_extra": {
+      "count/jobs.batch": "10",
+      "count/cronjobs.batch": "10",
+      "requests.ephemeral-storage": "2Gi",
+      "limits.ephemeral-storage": "8Gi"
+    }
+  },
+  "db_connection_budget": 100,
+  "api_replicas": 1,
+  "ui_replicas": 1,
+  "argocd_controller_owner": false,
+  "workloads": {
+    "integration": {
+      "channel": "standard",
+      "controller": "terraform-helm",
+      "selection": "signed-bundle",
+      "sync": "manual",
+      "self_heal": false,
+      "prune": false
+    }
+  },
+  "vault": {
+    "server": "https://vault.example.invalid",
+    "kv_mount": "kv",
+    "auth_mount": "example-single-integration",
+    "ca_pem": "REQUIRED_CA_CERTIFICATE"
+  },
+  "secret_targets": {
+    "registry-credentials": {
+      "type": "kubernetes.io/dockerconfigjson"
+    },
+    "integration-mongodb": {},
+    "integration-runtime": {}
+  },
+  "cluster_secret_manifests": [],
+  "git_repository": "https://github.com/example/platform-foundation.git",
+  "git_revision": "REQUIRED_REVIEWED_COMMIT_SHA",
+  "edge": {
+    "mode": "traefik",
+    "replicas": 1,
+    "ingress_class": "platform-edge",
+    "chart_archive": "REQUIRED_VERIFIED_CHART_PATH",
+    "chart_sha256": "80ea7246b74d5bcd1f86ac598feca6ba516a110dc0ad9e95dfda28d933b4acdb",
+    "retain_legacy": false
+  },
+  "edge_compatibility_reviewed": false,
+  "redis_endpoint": {},
+  "database_ha_verified": false,
+  "storage_recovery_verified": false,
+  "component_overrides": {
+    "flux_enabled": false,
+    "sealed_secrets_enabled": false
+  },
+  "optional_components": {
+    "headlamp": false,
+    "loki": false
+  },
+  "cluster_alerting": {
+    "enabled": true,
+    "existing_secret": "platform-alerts"
+  },
+  "database_network": {
+    "allowed_cidrs": [
+      "192.0.2.40/32"
+    ]
+  },
+  "registry_server": "registry.example.invalid"
+}

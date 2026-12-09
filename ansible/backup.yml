@@ -1,0 +1,6 @@
+---
+- name: Configure encrypted off-node recovery backups
+  hosts: '*_cp'
+  become: true
+  roles:
+    - backup

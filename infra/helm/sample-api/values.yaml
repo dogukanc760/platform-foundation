@@ -1,0 +1,89 @@
+image:
+  repository: registry.example.invalid/workloads/sample-api
+  tag: VERSION_REQUIRED
+  pullPolicy: Always
+imagePullSecrets:
+- name: registry-credentials
+podAnnotations: {}
+replicaCount: 2
+envFromSecret: platform-secrets
+service:
+  type: ClusterIP
+  port: 3001
+lifecycle:
+  preStop:
+    exec:
+      command:
+      - /bin/sh
+      - -c
+      - sleep 15
+terminationGracePeriodSeconds: 30
+livenessProbe:
+  tcpSocket:
+    port: 3001
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  failureThreshold: 3
+  timeoutSeconds: 5
+readinessProbe:
+  httpGet:
+    path: /health-check
+    port: 3001
+  initialDelaySeconds: 15
+  periodSeconds: 5
+  failureThreshold: 3
+  successThreshold: 1
+  timeoutSeconds: 5
+startupProbe:
+  httpGet:
+    path: /health-check
+    port: 3001
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  failureThreshold: 12
+  timeoutSeconds: 5
+topologySpreadConstraints:
+- maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway
+  labelSelector:
+    matchLabels:
+      app: sample-api
+securityContext:
+  allowPrivilegeEscalation: false
+  seccompProfile:
+    type: RuntimeDefault
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+    ephemeral-storage: 64Mi
+  limits:
+    cpu: '2'
+    memory: 2Gi
+    ephemeral-storage: 1Gi
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+  targetCPU: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+      - type: Pods
+        value: 2
+        periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Pods
+        value: 1
+        periodSeconds: 120
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  path: /metrics
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

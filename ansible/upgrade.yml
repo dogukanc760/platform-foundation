@@ -1,0 +1,68 @@
+---
+- name: Upgrade Kubernetes one node at a time
+  hosts: '*_cp:*_workers'
+  order: inventory
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Require exact upgrade and recovery evidence
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all[0] == init_node
+          - kubernetes_node_name is defined
+          - upgrade_change_id is defined
+          - upgrade_restore_test_reference is defined
+          - kubernetes_upgrade_from is match('^v1\.[0-9]+\.[0-9]+$')
+          - kubernetes_version is match('^v1\.[0-9]+\.[0-9]+$')
+          - kubernetes_version.split('.')[1] | int >= kubernetes_upgrade_from.split('.')[1] | int
+          - kubernetes_version.split('.')[1] | int <= (kubernetes_upgrade_from.split('.')[1] | int) + 1
+          - kubernetes_package_version is defined
+          - platform_topology != 'single-node' or (single_node_outage_accepted | default(false) | bool)
+    - name: Read this node's current version
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, get, node, '{{ kubernetes_node_name }}', '-o=jsonpath={.status.nodeInfo.kubeletVersion}']
+      delegate_to: '{{ init_node }}'
+      register: current_node_version
+      changed_when: false
+    - ansible.builtin.assert:
+        that: current_node_version.stdout == kubernetes_upgrade_from
+    - name: Drain without PDB or data-loss overrides
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, drain, '{{ kubernetes_node_name }}', --ignore-daemonsets, --timeout=300s]
+      delegate_to: '{{ init_node }}'
+    - name: Install reviewed kubeadm version
+      ansible.builtin.apt:
+        name: 'kubeadm={{ kubernetes_package_version }}'
+        state: present
+        allow_change_held_packages: true
+        allow_downgrade: false
+        update_cache: true
+    - name: Upgrade first control plane
+      ansible.builtin.command:
+        argv: [kubeadm, upgrade, apply, '{{ kubernetes_version }}', --yes]
+      when: inventory_hostname == init_node
+    - name: Upgrade other node configuration
+      ansible.builtin.command:
+        argv: [kubeadm, upgrade, node]
+      when: inventory_hostname != init_node
+    - name: Install reviewed kubelet and kubectl versions
+      ansible.builtin.apt:
+        name: ['kubelet={{ kubernetes_package_version }}', 'kubectl={{ kubernetes_package_version }}']
+        state: present
+        allow_change_held_packages: true
+        allow_downgrade: false
+    - name: Restart kubelet
+      ansible.builtin.systemd:
+        name: kubelet
+        daemon_reload: true
+        state: restarted
+    - name: Wait for upgraded node readiness
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, wait, 'node/{{ kubernetes_node_name }}', --for=condition=Ready, --timeout=300s]
+      delegate_to: '{{ init_node }}'
+      changed_when: false
+    - name: Uncordon only after successful readiness check
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, uncordon, '{{ kubernetes_node_name }}']
+      delegate_to: '{{ init_node }}'

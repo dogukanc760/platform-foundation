@@ -1,0 +1,14 @@
+---
+velero_enabled: false
+
+velero_version: "v1.14.1"
+velero_aws_plugin: "velero/velero-plugin-for-aws:v1.10.0"
+velero_bucket: "platform-velero"
+velero_s3_url: ""
+velero_schedule: "30 3 * * *" # günlük 03:30
+velero_retention_hours: "336h" # 14 gün
+
+velero_access_key: ""
+velero_secret_key: ""
+
+velero_namespaces: []

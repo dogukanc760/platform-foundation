@@ -1,0 +1,21 @@
+---
+
+cilium_version: "1.16.5"
+cilium_helm_repo_name: "cilium"
+cilium_helm_repo_url: "https://helm.cilium.io/"
+
+k8s_service_host: "{{ cp_vip | default(ansible_host | default(ansible_default_ipv4.address)) }}"
+k8s_service_port: 6443
+
+cilium_routing_mode: "tunnel"
+cilium_tunnel_protocol: "vxlan"
+cilium_ipam_mode: "kubernetes"
+
+cilium_operator_replicas: 1
+
+hubble_enabled: true
+hubble_relay_enabled: true
+hubble_ui_enabled: true
+hubble_ui_base_url: "/"
+
+cilium_servicemonitor_enabled: false

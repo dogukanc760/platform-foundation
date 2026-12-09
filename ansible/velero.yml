@@ -1,0 +1,7 @@
+---
+- name: Velero backup kurulumu (init node)
+  hosts: "*_cp"
+  become: true
+  roles:
+    - role: velero
+      when: inventory_hostname == init_node

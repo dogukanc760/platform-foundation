@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "deployment_id": "example-mixed",
+  "customer_id": "example-mixed",
+  "environment": "prod",
+  "tfvars": "infra/customers/example-mixed.tfvars",
+  "baseline": "catalog/baselines/example-mixed.json",
+  "capacity_profile_version": "example-v1",
+  "topology": {
+    "class": "multi-node",
+    "declared_control_planes": 3,
+    "live_verified": false,
+    "ha_verified": false,
+    "evidence_ref": null
+  },
+  "workloads": {
+    "platform": {
+      "channel": "test",
+      "controller": "argocd",
+      "selection": "signed-bundle",
+      "sync": "automatic",
+      "self_heal": false,
+      "prune": false
+    },
+    "integration": {
+      "channel": "standard",
+      "controller": "argocd",
+      "selection": "signed-bundle",
+      "sync": "manual",
+      "self_heal": false,
+      "prune": false
+    }
+  },
+  "binding": {
+    "cluster_uid": null,
+    "kubeconfig_context": null,
+    "state_id": null,
+    "backend_config_ref": null,
+    "owner": null
+  },
+  "migration_blockers": [
+    "Synthetic example: target identity, capacity and recovery are not verified."
+  ]
+}

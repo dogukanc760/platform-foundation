@@ -1,0 +1,16 @@
+[Unit]
+Description=Kubernetes Critical Image Pre-Pull
+After=containerd.service
+Wants=containerd.service
+Before=kubelet.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/k8s-prepull.sh
+TimeoutStartSec=300
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,116 @@
+{{- range $moduleName, $module := .Values.modules }}
+{{- if $module.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sample-ui.fullname" $ }}-{{ $moduleName }}
+  labels:
+    {{- include "sample-ui.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $moduleName }}
+  {{- with $.Values.podAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ $.Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "sample-ui.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $moduleName }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ $.Values.rollout.maxSurge }}
+      maxUnavailable: {{ $.Values.rollout.maxUnavailable }}
+  template:
+    metadata:
+      labels:
+        {{- include "sample-ui.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $moduleName }}
+      {{- with $.Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if $.Values.ha }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              {{- include "sample-ui.selectorLabels" $ | nindent 14 }}
+              app.kubernetes.io/component: {{ $moduleName }}
+      {{- end }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $.Values.priorityClassName }}
+      priorityClassName: {{ $.Values.priorityClassName }}
+      {{- end }}
+      {{- if $.Values.initContainers }}
+      initContainers:
+        {{- toYaml $.Values.initContainers | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $moduleName }}
+          image: "{{ $module.image.repository }}{{ if $module.image.digest }}@{{ $module.image.digest }}{{ else }}:{{ $module.image.tag }}{{ end }}"
+          imagePullPolicy: {{ $.Values.defaultImage.pullPolicy }}
+          {{- with $.Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $module.port | default 80 }}
+              protocol: TCP
+          {{- if $module.env }}
+          env:
+            {{- range $key, $value := $module.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
+          {{- if and $.Values.nextRuntimeSubstitution (ne $moduleName "shared") }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              for V in NEXT_PUBLIC_AUTH_URL NEXT_PUBLIC_MODULE_B_URL NEXT_PUBLIC_MODULE_A_URL NEXT_PUBLIC_MODULE_C_URL; do
+                eval "VAL=\${$V:-}"; P="__RUNTIME_${V}__"
+                grep -rl "$P" apps/{{ $moduleName }}/.next apps/{{ $moduleName }}/public 2>/dev/null | xargs -r sed -i "s|$P|$VAL|g" 2>/dev/null
+              done
+              exec node apps/{{ $moduleName }}/server.js
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ $module.healthPath | default "/" }}
+              port: http
+            initialDelaySeconds: {{ $.Values.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ $.Values.livenessProbe.periodSeconds }}
+            failureThreshold: {{ $.Values.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ $module.healthPath | default "/" }}
+              port: http
+            initialDelaySeconds: {{ $.Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ $.Values.readinessProbe.periodSeconds }}
+            failureThreshold: {{ $.Values.readinessProbe.failureThreshold }}
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          {{- if eq $moduleName "shared" }}
+          volumeMounts:
+            - name: nginx-override
+              mountPath: /etc/nginx/nginx.conf.template
+              subPath: nginx.conf.template
+              readOnly: true
+          {{- end }}
+      {{- if eq $moduleName "shared" }}
+      volumes:
+        - name: nginx-override
+          configMap:
+            name: {{ include "sample-ui.fullname" $ }}-shared-nginx
+      {{- end }}
+{{- end }}
+{{- end }}
