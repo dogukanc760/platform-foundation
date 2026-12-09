@@ -49,9 +49,15 @@
     - name: Install reviewed kubelet and kubectl versions
       ansible.builtin.apt:
         name: ['kubelet={{ kubernetes_package_version }}', 'kubectl={{ kubernetes_package_version }}']
+        policy_rc_d: 101
         state: present
         allow_change_held_packages: true
         allow_downgrade: false
+    - name: Restore node policy after kubeadm configuration replacement
+      ansible.builtin.include_role:
+        name: node-limits
+      vars:
+        kubelet_limits_restart: false
     - name: Restart kubelet
       ansible.builtin.systemd:
         name: kubelet
@@ -62,7 +68,20 @@
         argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, wait, 'node/{{ kubernetes_node_name }}', --for=condition=Ready, --timeout=300s]
       delegate_to: '{{ init_node }}'
       changed_when: false
-    - name: Uncordon only after successful readiness check
+    - name: Read the running kubelet configuration after restart
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, get, --raw, '/api/v1/nodes/{{ kubernetes_node_name }}/proxy/configz']
+      delegate_to: '{{ init_node }}'
+      register: kubelet_effective
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: kubelet_effective.rc == 0
+    - name: Verify node policy before allowing workload scheduling
+      ansible.builtin.include_role:
+        name: node-limits
+        tasks_from: verify
+    - name: Uncordon only after successful readiness and policy checks
       ansible.builtin.command:
         argv: [kubectl, --kubeconfig=/etc/kubernetes/admin.conf, uncordon, '{{ kubernetes_node_name }}']
       delegate_to: '{{ init_node }}'

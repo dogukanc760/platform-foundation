@@ -1,0 +1,11 @@
+---
+- name: Verify the running kubelet has every declared resource boundary
+  ansible.builtin.assert:
+    that:
+      - item.key in (kubelet_effective.stdout | from_json).kubeletconfig
+      - (kubelet_effective.stdout | from_json).kubeletconfig[item.key] == item.value
+    fail_msg: "Running kubelet configuration differs from the declared policy for {{ item.key }}; keep the node cordoned."
+    quiet: true
+  loop: "{{ kubelet_limits | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

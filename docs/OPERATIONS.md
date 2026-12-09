@@ -47,3 +47,9 @@ Traefik is staged with a distinct ingress class, checksum-locked chart and bound
 For intranets, import the independently verified public key and Sigstore trust root through the approved artifact mirror. The signature bundle must include the transparency-log evidence required by Cosign; private Sigstore infrastructure can supply that evidence. Verification does not disable transparency-log or certificate checks. Missing evidence or an unavailable required service fails closed. Enforce runner egress policy separately. The helper snapshots all input bytes and records their hashes, so it consumes the exact payload it verified. Test the selected signer, Cosign binary and trust material in the target environment before enabling release automation.
 
 Reference: [Cosign verification CLI](https://github.com/sigstore/cosign/blob/v3.0.3/doc/cosign_verify-blob.md).
+
+## Kubelet policy during upgrades
+
+Kubeadm replaces the local kubelet configuration during upgrades. The upgrade playbook reapplies the shared `node-limits` policy after kubeadm and package installation, before the explicit kubelet restart. Package service restarts are suppressed during that installation. The same policy includes resource reservations, eviction and image-GC thresholds, PID and log limits, and bounded parallel image pulls. Bootstrap uses this policy as well.
+
+The node remains cordoned until readiness succeeds and the running kubelet's `configz` matches every policy field. A mismatch or unavailable configuration endpoint fails the upgrade instead of uncordoning. The administrative kubeconfig must permit the node proxy request. Node-specific policy overrides remain inventory inputs. This is an explicit post-kubeadm reconciliation strategy; running kubeadm manually bypasses it and requires the same reconciliation and verification before returning a node to service.

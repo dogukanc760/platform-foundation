@@ -35,19 +35,17 @@
     - file: { path: /root/.kube, state: directory, mode: "0700" }
     - copy: { src: /etc/kubernetes/admin.conf, dest: /root/.kube/config, remote_src: true, mode: "0600" }
 
-- name: kubelet — paralel imaj çekme (serializeImagePulls=false)
-  lineinfile:
-    path: /var/lib/kubelet/config.yaml
-    regexp: "^{{ item.k }}:"
-    line: "{{ item.k }}: {{ item.v }}"
-  loop:
-    - { k: "serializeImagePulls", v: "false" }
-    - { k: "maxParallelImagePulls", v: "3" }
-  register: _kubelet_pull_cfg
+- name: Apply the shared kubelet policy before CNI bootstrap
+  ansible.builtin.include_role:
+    name: node-limits
+  vars:
+    kubelet_limits_restart: false
 
-- name: kubelet restart (paralel pull CNI/helm pull'undan ÖNCE etkinleşsin)
-  systemd: { name: kubelet, state: restarted }
-  when: _kubelet_pull_cfg is changed
+- name: Restart kubelet immediately when bootstrap policy changes
+  ansible.builtin.systemd:
+    name: kubelet
+    state: restarted
+  when: kubelet_limits_write is changed
 
 - name: control-plane taint kaldır (init node — Deployment'lar schedule olsun)
   command: >

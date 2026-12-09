@@ -1,0 +1,17 @@
+---
+# Reapplied after kubeadm rewrites the node configuration during upgrades.
+kubelet_limits:
+  podPidsLimit: "{{ kubelet_pod_pids_limit | int }}"
+  systemReserved: "{{ kubelet_system_reserved }}"
+  kubeReserved: "{{ kubelet_kube_reserved }}"
+  containerLogMaxSize: 10Mi
+  containerLogMaxFiles: 3
+  imageGCHighThresholdPercent: 85
+  imageGCLowThresholdPercent: 70
+  evictionHard:
+    memory.available: 200Mi
+    nodefs.available: 10%
+    imagefs.available: 15%
+    nodefs.inodesFree: 5%
+  serializeImagePulls: "{{ kubelet_serialize_image_pulls | bool }}"
+  maxParallelImagePulls: "{{ kubelet_max_parallel_image_pulls | int }}"
